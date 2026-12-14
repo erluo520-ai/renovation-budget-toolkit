@@ -28,12 +28,29 @@ Demolition,Wall removal,m2,12.5,45
 Masonry,Wall plastering,m2,120,38
 ```
 
+Example output (sample data, 5% management + 5% design fee):
+
+```text
+Subtotal:            22147.50
+Management fee:       1107.38
+Design fee:           1107.38
+TOTAL:               24362.26
+```
+
 ## Features
 
 - Per-category subtotals in input order
 - Management / design fee rates applied to the subtotal
 - Human-readable report or JSON output for downstream tooling
+- Tolerates spaced CSV headers and blank lines; rejects negative
+  quantities, prices, and fee rates with a clear error
 - Zero dependencies, Python 3.8+
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
 
 ## Roadmap
 

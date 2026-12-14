@@ -26,23 +26,41 @@ def load_items(path):
     with open(path, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         required = {"category", "name", "unit", "quantity", "unit_price"}
-        if reader.fieldnames is None or not required.issubset(
-            {h.strip() for h in reader.fieldnames}
-        ):
+        if reader.fieldnames is None:
+            raise ValueError(
+                "CSV must have columns: category,name,unit,quantity,unit_price"
+            )
+        # Tolerate spaces around header names, e.g. exported spreadsheets.
+        reader.fieldnames = [h.strip() for h in reader.fieldnames]
+        if not required.issubset(set(reader.fieldnames)):
             raise ValueError(
                 "CSV must have columns: category,name,unit,quantity,unit_price"
             )
         for lineno, row in enumerate(reader, start=2):
+            if row is None or all(
+                value is None or not str(value).strip()
+                for value in row.values()
+            ):
+                continue  # skip blank lines
             try:
                 quantity = float(row["quantity"])
                 unit_price = float(row["unit_price"])
             except (TypeError, ValueError):
                 raise ValueError(f"line {lineno}: quantity/unit_price not numeric")
+            if quantity < 0 or unit_price < 0:
+                raise ValueError(
+                    f"line {lineno}: quantity/unit_price must not be negative"
+                )
+            category = (row["category"] or "").strip()
+            name = (row["name"] or "").strip()
+            unit = (row["unit"] or "").strip()
+            if not category or not name:
+                raise ValueError(f"line {lineno}: category/name must not be empty")
             items.append(
                 {
-                    "category": row["category"].strip(),
-                    "name": row["name"].strip(),
-                    "unit": row["unit"].strip(),
+                    "category": category,
+                    "name": name,
+                    "unit": unit,
                     "quantity": quantity,
                     "unit_price": unit_price,
                     "amount": round(quantity * unit_price, 2),
@@ -52,6 +70,8 @@ def load_items(path):
 
 
 def summarize(items, management_rate=0.0, design_rate=0.0):
+    if management_rate < 0 or design_rate < 0:
+        raise ValueError("fee rates must not be negative")
     categories = OrderedDict()
     for item in items:
         categories.setdefault(item["category"], []).append(item)
@@ -104,11 +124,10 @@ def main(argv=None):
 
     try:
         items = load_items(args.csv_file)
+        summary = summarize(items, args.management_rate, args.design_rate)
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-
-    summary = summarize(items, args.management_rate, args.design_rate)
     if args.json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
